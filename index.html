@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Smart Mall Dashboard</title>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f172a; color: white; text-align: center; margin: 0; padding: 20px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; max-width: 1100px; margin: 20px auto; }
+        .card { background: #1e293b; padding: 20px; border-radius: 15px; border: 1px solid #334155; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); transition: 0.3s; }
+        .card:hover { transform: translateY(-5px); border-color: #38bdf8; }
+        .value { font-size: 1.8em; font-weight: bold; color: #38bdf8; margin: 10px 0; }
+        .label { color: #94a3b8; text-transform: uppercase; font-size: 0.75em; letter-spacing: 1px; }
+        #status { display: inline-block; padding: 5px 15px; border-radius: 20px; font-size: 0.8em; margin-bottom: 20px; font-weight: bold;}
+        .online { background: #065f46; color: #34d399; }
+        .offline { background: #7f1d1d; color: #f87171; }
+        button { background: #38bdf8; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-weight: bold; color: #0f172a; transition: 0.2s; }
+        button:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+
+    <h1>MALL MONITORING SYSTEM</h1>
+    <div id="status" class="offline">MQTT DISCONNECTED</div>
+    <br>
+    <button onclick="activateVoice()">Click to Enable AI Voice</button>
+
+    <div class="grid">
+        <div class="card"><div class="label">Visitor Count</div><div id="cnt" class="value">0</div></div>
+        <div class="card"><div class="label">Temperature</div><div id="temp" class="value">--°C</div></div>
+        <div class="card"><div class="label">Humidity</div><div id="hum" class="value">--%</div></div>
+        <div class="card"><div class="label">Voltage</div><div id="volt" class="value">--V</div></div>
+        <div class="card"><div class="label">Current</div><div id="curr" class="value">--A</div></div>
+        <div class="card"><div class="label">Pressure</div><div id="press" class="value">--hPa</div></div>
+    </div>
+
+    <script>
+        const topic = "mall/sensors/all"; 
+        const client = mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
+
+        client.on('connect', () => {
+            document.getElementById('status').innerText = "SYSTEM ONLINE";
+            document.getElementById('status').className = "online";
+            client.subscribe(topic);
+        });
+
+        client.on('message', (t, message) => {
+            try {
+                const payload = JSON.parse(message.toString());
+                const data = payload.data; 
+
+                // Parsing logic matches your Uno string format
+                const parts = data.split(',');
+                parts.forEach(part => {
+                    const [key, val] = part.split(':');
+                    if(key === "Cnt") document.getElementById('cnt').innerText = val;
+                    if(key === "T")   document.getElementById('temp').innerText = val + "°C";
+                    if(key === "H")   document.getElementById('hum').innerText = val + "%";
+                    if(key === "V")   document.getElementById('volt').innerText = val + "V";
+                    if(key === "A")   document.getElementById('curr').innerText = val + "A";
+                    if(key === "P")   document.getElementById('press').innerText = val + "hPa";
+                });
+
+                // Voice Logic for Alerts
+                if (data.includes("VIBRATION")) {
+                    speak("Attention. Vibration detected in the mall area.");
+                }
+            } catch (e) {
+                console.log("Error parsing data", e);
+            }
+        });
+
+        function activateVoice() {
+            speak("Voice system activated. Monitoring all mall sensors.");
+        }
+
+        function speak(text) {
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.rate = 0.9;
+            window.speechSynthesis.speak(utter);
+        }
+    </script>
+</body>
+</html>
